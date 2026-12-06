@@ -69,11 +69,13 @@ function sourceCounts() {
     guanCangHaiSummary: guanCangHaiSummary,
     totalPoems: allPoems.length,
     totalFocus: focusCounts.reduce((sum, n) => sum + n, 0),
+    updatedAt: sandbox.PoetryMeta.updatedAt,
     repoUrl: repo.url,
     repoLabel: repo.label,
   };
 }
 const COUNTS = sourceCounts();
+const footerVersion = `v${pkg.version} · 更新于 ${COUNTS.updatedAt} · 题库 ${COUNTS.totalPoems} 篇`;
 
 function watchErrors(page) {
   const errors = [];
@@ -600,6 +602,7 @@ test('单文件版（dist）可直接用 file:// 打开', async ({ page }) => {
   await page.goto(fileUrl);
   await expect(page.locator('.app-title')).toHaveText('上海初高古诗文背诵');
   await dismissLicense(page);
+  await expect(page.locator('.bf-ver')).toHaveText(footerVersion);
   await page.locator('[data-stage="初中"]').click();
   await expect(page.locator('.poem-card')).not.toHaveCount(0);
   await page.locator('.poem-card').first().click();
@@ -748,7 +751,7 @@ test('作者品牌层：页脚署名、印章账号与首次授权弹窗', async
   // 页脚署名
   await expect(page.locator('.bf-brand')).toContainText('Hison');
   await expect(page.locator('.bf-brand')).toContainText('XRuiiiiii');
-  await expect(page.locator('.bf-ver')).toContainText('v' + pkg.version);
+  await expect(page.locator('.bf-ver')).toHaveText(footerVersion);
 
   // 版本号下方有 GitHub 开源仓库链接（新窗口打开、带 rel 保护）
   const repoLink = page.locator('.bf-repo a');

@@ -121,14 +121,12 @@
   var VER = '__RSYY_VER__';
   if (VER.indexOf('__') === 0) VER = '';
 
-  /** 版本号：构建时由 build.js 注入；未构建时回退到 data/metadata.js */
+  /** 版本号可由构建注入，更新日期统一读取 data/metadata.js。 */
   function ver() {
-    var base = VER;
-    if (!base) {
-      var m = W.PoetryMeta;
-      if (!m || !m.version) return '';
-      base = 'v' + m.version + (m.updatedAt ? ' · 更新于 ' + m.updatedAt : '');
-    }
+    var meta = W.PoetryMeta;
+    var base = VER || (meta && meta.version ? 'v' + meta.version : '');
+    if (!base) return '';
+    if (meta && meta.updatedAt) base += ' · 更新于 ' + meta.updatedAt;
     var count = W.PoetryDatabase && W.PoetryDatabase.all ? W.PoetryDatabase.all().length : 0;
     return base + (count ? ' · 题库 ' + count + ' 篇' : '');
   }
