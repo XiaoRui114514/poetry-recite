@@ -21,7 +21,44 @@
 
   // 旧题库中被合并的句子。键为旧句下标，值为拆出后新增的句数。
   var EXTRA_SENTENCES = {
+    'bao-ren-an-shu-gao': { 1: 4 },
+    'cao-gui-lun-zhan': { 2: 2, 3: 9, 5: 1, 6: 1, 8: 2, 10: 4 },
+    'chen-tai-qiu-yu-you-qi-xing': { 3: 6 },
     'chi-bi-fu': { 8: 2, 11: 15 },
+    'chuan-jing-de-yi-ren': { 1: 2, 2: 1 },
+    'gu-dai-wen-lun-xuan-duan': { 7: 3, 9: 1 },
+    'guo-qin-lun-shang': { 23: 3 },
+    'he-zhong-shi-shou': { 3: 4, 4: 6 },
+    'hu-xin-ting-kan-xue': { 6: 1 },
+    'ji-shi-jiang-fa-zhuan-yu': { 1: 17 },
+    'jian-tai-zong-shi-si-shu': { 13: 4 },
+    'lan-ting-ji-xu': { 10: 1 },
+    'liu-guo-lun': { 16: 1 },
+    'lun-yu-shi-er-zhang-gao': { 0: 12, 1: 3 },
+    'lv-shi-chun-qiu-bo-ya': { 1: 2 },
+    'ma-shuo': { 6: 1 },
+    'mai-you-weng': { 3: 5, 4: 1 },
+    'meng-zi-yi-ze-hao-ran': { 0: 19 },
+    'qi-ren-you-tian': { 1: 7 },
+    'shang-shu-mi-han-tai-wei-shu': { 2: 1 },
+    'shi-shuo-gao': { 18: 2 },
+    'shi-wu-cong-jun-zheng': { 1: 2 },
+    'shi-zhong-shan-ji': { 0: 1, 16: 3 },
+    'sun-quan-quan-xue': { 0: 1, 1: 4, 2: 2 },
+    'tang-ju-bu-ru-shi-ming': { 0: 2, 2: 14, 3: 2 },
+    'tao-hua-yuan-ji': { 21: 1 },
+    'wu-dai-shi-ling-guan-zhuan-xu': { 3: 3, 9: 1 },
+    'xiang-ji-xuan-zhi': { 17: 2, 18: 3, 23: 1 },
+    'xiao-yao-you-jie-xuan': { 0: 13 },
+    'yong-xue': { 1: 3 },
+    'yu-gong-yi-shan': { 2: 1, 3: 3, 6: 5 },
+    'zhong-shu-guo-tuo-tuo-zhuan': { 2: 1, 7: 22 },
+    'zhou-ya-fu-jun-xi-liu': { 6: 2, 7: 1, 8: 1, 9: 1, 10: 1, 12: 3 },
+    'zhu-zhi-wu-tui-qin-shi': { 2: 1, 3: 3, 4: 10, 6: 4 },
+    'zhuang-zi-bei-ming': { 6: 1 },
+    'zhuang-zi-yu-hui-zi': { 1: 5 },
+    'zi-lu-zeng-xi-ran-you-gong-xi-hua': { 1: 3, 2: 12, 3: 8 },
+    'zou-ji-feng-qi-wang': { 1: 2, 2: 4, 3: 6 },
   };
 
   /* 合法题型白名单（与 js/quiz.js 的 MODES 保持一致，unit test 会校验两者相等）。
@@ -171,10 +208,10 @@
   }
 
   function migrateQuestion(item) {
-    var extra = EXTRA_SENTENCES[item.poemId];
-    if (!extra || item.index == null || !item.mode ||
+    if (!Object.prototype.hasOwnProperty.call(EXTRA_SENTENCES, item.poemId) || item.index == null || !item.mode ||
         item.key !== baseQuestionKey(item.poemId, item.mode, item.index, item.pairIndex)) return item;
 
+    var extra = EXTRA_SENTENCES[item.poemId];
     var oldIndex = item.index;
     var newIndex = Object.keys(extra).reduce(function (index, split) {
       return Number(split) < oldIndex ? index + extra[split] : index;
@@ -188,7 +225,7 @@
       var restored = parts.some(function (sentence, offset) {
         var clauses = Utils.splitClauses(sentence);
         var pair = clauses.findIndex(function (clause, i) {
-          return clause === left && clauses[i + 1] === right;
+          return i + 1 < clauses.length && clause === left && clauses[i + 1] === right;
         });
         if (pair < 0) return false;
         newIndex += offset;

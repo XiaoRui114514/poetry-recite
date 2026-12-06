@@ -8,7 +8,7 @@
     "build": "node build.js && node tools/check-dist.cjs",
     "test:unit": "node tests/unit.mjs",
     "test:data": "node tools/qa-data.cjs",
-    "test:trans": "node tools/translations/verify.cjs",
+    "test:trans": "node tools/translations/verify.cjs --check-runtime",
     "trans:check": "node tools/translations/inject.cjs --check",
     "trans:inject": "node tools/translations/inject.cjs",
     "meta:export": "node tools/meta/export.cjs",

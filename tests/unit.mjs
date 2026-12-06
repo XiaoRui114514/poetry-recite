@@ -269,6 +269,7 @@ const chiBiFu = DB.byId('chi-bi-fu');
 const chiBiLines = U.splitSentences(chiBiFu.text);
 const chiBiTranslations = DB.translationLines(chiBiFu);
 eq('赤壁赋分成 31 句', chiBiLines.length, 31);
+eq('搜索能跨过赤壁赋的新分行', DB.query({ keyword: '托遗响于悲风。”苏子曰' })[0]?.id, 'chi-bi-fu');
 check('赤壁赋歌辞、箫声、主客问答和结尾各有对应译文', [
   ['客有吹洞箫者', '应和'],
   ['舞幽壑之潜蛟', '寡妇'],
@@ -280,6 +281,18 @@ check('赤壁赋歌辞、箫声、主客问答和结尾各有对应译文', [
 ].every(([start, meaning]) => {
   const index = chiBiLines.findIndex((line) => line.startsWith(start));
   return index !== -1 && chiBiTranslations[index].includes(meaning);
+}));
+check('文言文的问答各有译文，包含原先省略的意思', [
+  ['qi-ren-you-tian', '其人曰：“天果积气', '太阳、月亮和星星不该掉下来吗'],
+  ['qi-ren-you-tian', '晓之者曰：“日月星宿', '即使掉下来，也不会伤到人'],
+  ['ji-shi-jiang-fa-zhuan-yu', '虎兕出于柙', '龟甲和玉器在匣子里毁坏了'],
+  ['meng-zi-yi-ze-hao-ran', '其子趋而往视之', '禾苗已经枯萎'],
+  ['meng-zi-yi-ze-hao-ran', '孔子兼之', '外交辞令'],
+  ['xiang-ji-xuan-zhi', '顷之，持一象笏至', '宣德年间'],
+].every(([id, start, meaning]) => {
+  const poem = DB.byId(id);
+  const index = U.splitSentences(poem.text).findIndex((line) => line.startsWith(start));
+  return index !== -1 && DB.translationLines(poem)[index].includes(meaning);
 }));
 {
   const key = 'chi-bi-fu|full|13|s';
@@ -883,7 +896,12 @@ const secondBatch = pickQuestions([guanCangHai, jingNv, shiWu], { count: 10, mod
 check('换一批不会和上一批重复（素材充足时）', secondBatch.every((key) => !firstBatch.includes(key)), secondBatch.slice(0, 3).join(','));
 delete sandbox.__POETRY_RANDOM__;
 
-check('题目 key 包含篇目 / 题型 / 句序（可用于判重）', /^[a-z0-9-]+\|[a-z-]+\|\d+\|(s|\d+)$/.test(multi[0].key), multi[0].key);
+check('题目 key 包含篇目 / 题型 / 句序 / 小句序（可用于判重）', multi.every((question) => {
+  const parts = question.key.split('|');
+  return parts[0] === question.poemId && parts[1] === question.mode &&
+    parts[2] === String(question.sentenceIndex) && parts[3] === String(question.pairIndex ?? 's') &&
+    (parts.length === 4 || (parts.length === 5 && parts[4] === '2'));
+}));
 
 section('出题逻辑');
 

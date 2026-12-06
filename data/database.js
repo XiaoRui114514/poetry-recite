@@ -156,6 +156,7 @@
   function query(options) {
     var opts = options || {};
     var keyword = String(opts.keyword || '').trim().toLowerCase();
+    var textKeyword = Utils.normalizeText(keyword);
 
     return poems.filter(function (poem) {
       if (opts.stage && poem.stage !== opts.stage) return false;
@@ -172,7 +173,7 @@
         var haystack = [poem.title, poem.author, poem.dynasty, poem.grade, poem.genre, poem.sourceType, poem.notes]
           .join(' ')
           .toLowerCase();
-        var inText = poem.text.toLowerCase().indexOf(keyword) !== -1;
+        var inText = Utils.normalizeText(poem.text).toLowerCase().indexOf(textKeyword) !== -1;
         if (haystack.indexOf(keyword) === -1 && !inText) return false;
       }
       return true;
