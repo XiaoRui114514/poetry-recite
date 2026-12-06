@@ -133,7 +133,7 @@
       poemAuthor: poem.author,
       mode: mode,
       modeLabel: modeLabel(mode),
-      key: poem.id + '|' + mode + '|' + unit.index + '|' + (unit.pairIndex == null ? 's' : unit.pairIndex),
+      key: Storage.questionKey(poem.id, mode, unit.index, unit.pairIndex),
       hint: '',
       promptHtml: '',
       answerText: unit.sentence,

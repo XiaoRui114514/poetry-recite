@@ -19,6 +19,11 @@
   var WRONG_LIMIT = 200;
   var WRONG_ITEM_LIMIT = 500;
 
+  // 旧题库中被合并的句子。键为旧句下标，值为拆出后新增的句数。
+  var EXTRA_SENTENCES = {
+    'chi-bi-fu': { 8: 2, 11: 15 },
+  };
+
   /* 合法题型白名单（与 js/quiz.js 的 MODES 保持一致，unit test 会校验两者相等）。
      非法值必须被丢弃：空数组按现有设计表示“随机组合”。 */
   var MODE_KEYS = ['blank-full', 'next', 'prev', 'keyword', 'mixed', 'full', 'translation'];
@@ -154,6 +159,57 @@
 
   function isPlainObject(value) {
     return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function baseQuestionKey(poemId, mode, index, pairIndex) {
+    return [poemId, mode, index, pairIndex == null ? 's' : pairIndex].join('|');
+  }
+
+  function questionKey(poemId, mode, index, pairIndex) {
+    var key = baseQuestionKey(poemId, mode, index, pairIndex);
+    return Object.prototype.hasOwnProperty.call(EXTRA_SENTENCES, poemId) ? key + '|2' : key;
+  }
+
+  function migrateQuestion(item) {
+    var extra = EXTRA_SENTENCES[item.poemId];
+    if (!extra || item.index == null || !item.mode ||
+        item.key !== baseQuestionKey(item.poemId, item.mode, item.index, item.pairIndex)) return item;
+
+    var oldIndex = item.index;
+    var newIndex = Object.keys(extra).reduce(function (index, split) {
+      return Number(split) < oldIndex ? index + extra[split] : index;
+    }, oldIndex);
+    if (extra[oldIndex] && item.pairIndex != null) {
+      var poem = global.PoetryDatabase && global.PoetryDatabase.byId(item.poemId);
+      var parts = Utils.splitSentences(poem && poem.text).slice(newIndex, newIndex + extra[oldIndex] + 1);
+      var oldClauses = Utils.splitClauses(parts.join(''));
+      var left = oldClauses[item.pairIndex];
+      var right = oldClauses[item.pairIndex + 1];
+      var restored = parts.some(function (sentence, offset) {
+        var clauses = Utils.splitClauses(sentence);
+        var pair = clauses.findIndex(function (clause, i) {
+          return clause === left && clauses[i + 1] === right;
+        });
+        if (pair < 0) return false;
+        newIndex += offset;
+        item.pairIndex = pair;
+        return true;
+      });
+      if (!restored) {
+        // 旧小句对跨过了新分界，保留错题历史，并改用整句安排复习。
+        if (item.count) {
+          item.key = 'legacy|' + item.key;
+          item.index = null;
+          item.pairIndex = null;
+          return item;
+        }
+        item.mode = 'full';
+        item.pairIndex = null;
+      }
+    }
+    item.index = newIndex;
+    item.key = questionKey(item.poemId, item.mode, item.index, item.pairIndex);
+    return item;
   }
 
   /** 把题目级错题统一成安全结构；没有 poemId 或 key 的记录直接丢弃 */
@@ -298,7 +354,7 @@
     /* 题目级错题：优先读 wrongItems；没有时把旧 wrongBook 迁移过来。
        同一 key 只保留第一条，按最近时间倒序。 */
     var rawItems = Array.isArray(raw.wrongItems) ? raw.wrongItems : null;
-    var items = rawItems ? rawItems.map(normalizeWrongItem).filter(Boolean) : legacyWrongItems(raw.wrongBook);
+    var items = rawItems ? rawItems.map(normalizeWrongItem).filter(Boolean).map(migrateQuestion) : legacyWrongItems(raw.wrongBook);
     var itemSeen = Object.create(null);
     base.wrongItems = items
       .sort(function (a, b) {
@@ -330,8 +386,15 @@
       Object.keys(raw.sentenceReview).slice(0, WRONG_ITEM_LIMIT).forEach(function(key) {
         var c=raw.sentenceReview[key];
         if (key.indexOf('|') < 0 || !isPlainObject(c) || typeof c.poemId !== 'string' || !normalizeMode(c.mode) || !Number.isInteger(c.index) || c.index < 0) return;
-        base.sentenceReview[key]={poemId:c.poemId, mode:c.mode, index:c.index, pairIndex:Number.isInteger(c.pairIndex)?c.pairIndex:null,
-          level:Utils.clamp(toCount(c.level),0,SRS_MAX_LEVEL), due:Utils.isValidDayKey(c.due)?c.due:'', lastTime:toNumber(c.lastTime)};
+        var card = migrateQuestion({
+          key: key, poemId: c.poemId, mode: c.mode, index: c.index, pairIndex: Number.isInteger(c.pairIndex) ? c.pairIndex : null,
+        });
+        var lastTime = toNumber(c.lastTime);
+        if (base.sentenceReview[card.key] && base.sentenceReview[card.key].lastTime >= lastTime) return;
+        base.sentenceReview[card.key] = {
+          poemId: card.poemId, mode: card.mode, index: card.index, pairIndex: card.pairIndex,
+          level: Utils.clamp(toCount(c.level), 0, SRS_MAX_LEVEL), due: Utils.isValidDayKey(c.due) ? c.due : '', lastTime: lastTime,
+        };
       });
     }
     if (isPlainObject(raw.daily)) {
@@ -899,6 +962,7 @@
     MODE_KEYS: MODE_KEYS,
     QUIZ_COUNT_OPTIONS: QUIZ_COUNT_OPTIONS,
     SRS_STEPS: SRS_STEPS,
+    questionKey: questionKey,
     defaults: defaults,
     load: load,
     save: save,

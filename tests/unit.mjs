@@ -265,6 +265,35 @@ check('数据库层 translationLines 容忍非数组 / 空篇目',
   DB.translationLines({ text: '甲乙。', translations: null }).join('|') === '' &&
   DB.translationLines(null).length === 0);
 
+const chiBiFu = DB.byId('chi-bi-fu');
+const chiBiLines = U.splitSentences(chiBiFu.text);
+const chiBiTranslations = DB.translationLines(chiBiFu);
+eq('赤壁赋分成 31 句', chiBiLines.length, 31);
+check('赤壁赋歌辞、箫声、主客问答和结尾各有对应译文', [
+  ['客有吹洞箫者', '应和'],
+  ['舞幽壑之潜蛟', '寡妇'],
+  ['苏子愀然', '为什么这样悲凉'],
+  ['寄蜉蝣于天地', '一粒小米'],
+  ['逝者如斯', '时圆时缺'],
+  ['是造物者之无尽藏也', '共同享用'],
+  ['相与枕藉乎舟中', '东方已经发白'],
+].every(([start, meaning]) => {
+  const index = chiBiLines.findIndex((line) => line.startsWith(start));
+  return index !== -1 && chiBiTranslations[index].includes(meaning);
+}));
+{
+  const key = 'chi-bi-fu|full|13|s';
+  const record = { key, poemId: 'chi-bi-fu', mode: 'full', index: 13, pairIndex: null };
+  const restored = Storage.sanitize({
+    wrongItems: [{ ...record, count: 2 }],
+    sentenceReview: { [key]: { ...record, due: '2026-12-05', level: 2 } },
+  });
+  const moved = restored.wrongItems[0];
+  eq('赤壁赋旧错题仍指向结尾原句', chiBiLines[moved.index], '相与枕藉乎舟中，不知东方之既白。');
+  eq('赤壁赋旧复习卡保留复习日', restored.sentenceReview[moved.key]?.due, '2026-12-05');
+  eq('赤壁赋错题重新读取时不再移动', Storage.sanitize(restored).wrongItems[0].key, moved.key);
+}
+
 /* 考试重点星标：数据里只有句子下标，正文绝不含 ★；下标必须落在正文句数范围内。
    这是全文学习页「marker 与句子正确绑定、星标不污染正文」的前提。 */
 const focusIssues = [];
