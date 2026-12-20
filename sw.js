@@ -7,7 +7,7 @@ self.addEventListener('message', function(event) { if(event.data && event.data.t
    发布新版本时把 CACHE 里的版本号 +1，旧缓存会在 activate 时清掉。 */
 'use strict';
 
-var CACHE = 'poetry-recite-features-1.5.2-sentence-translations';
+var CACHE = 'poetry-recite-v1.6.0';
 var ASSETS = [
   './',
   './index.html',
@@ -26,6 +26,7 @@ var ASSETS = [
   './js/study.js',
   './js/quiz.js',
   './js/worksheet.js',
+  './js/navigation.js',
   './js/app.js',
   './js/pwa.js',
   './js/cloud-sync.js',

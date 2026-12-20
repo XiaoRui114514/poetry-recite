@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>上海初高古诗文背诵 · 初高中古诗文背诵学习系统</title>
   <meta name="description" content="纯前端、可离线使用的初高中古诗文背诵辅助系统：课标篇目选择、全文学习、多种默写自测、本地学习进度与错题本，支持深色模式。">
-  <meta name="theme-color" content="#f7f3eb">
+  <meta name="theme-color" content="#ffffff">
   <meta name="color-scheme" content="light dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -14,7 +14,7 @@
   <meta property="og:description" content="课标与统编教材古诗文背诵：全文学习、逐句翻译、考试重点、默写自测、错题本与复习计划，纯本地离线可用。">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="zh_CN">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='6' fill='%23f7f3eb'/%3E%3Crect x='8' y='8' width='48' height='48' rx='4' fill='%23a33a2a'/%3E%3Ctext x='32' y='45' font-family='SimSun,serif' font-size='36' text-anchor='middle' fill='%23f7f3eb'%3E%E8%AF%97%3C/text%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='6' fill='%23ffffff'/%3E%3Crect x='8' y='8' width='48' height='48' rx='4' fill='%23151515'/%3E%3Ctext x='32' y='45' font-family='SimSun,serif' font-size='36' text-anchor='middle' fill='%23ffffff'%3E%E8%AF%97%3C/text%3E%3C/svg%3E">
   <link rel="manifest" href="manifest.webmanifest">
   <script>
     /* 主题预置：避免刷新时闪白 / 闪黑（与 app.js 使用同一个 key） */
@@ -27,7 +27,7 @@
       }
       document.documentElement.setAttribute('data-theme', theme);
       var meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', theme === 'dark' ? '#130f0b' : '#f7f3eb');
+      if (meta) meta.setAttribute('content', theme === 'dark' ? '#101010' : '#ffffff');
     })();
   </script>
   <link rel="stylesheet" href="assets/styles.css">
@@ -35,20 +35,93 @@
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
 
+  <!-- 远山与孤帆。画面只用本地路径和主题色，随两种纸色切换。 -->
+  <template id="river">
+    <svg class="landscape" viewBox="0 0 600 264" fill="none" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="inkWash" x1="0" y1="0" x2="0" y2="1">
+          <stop stop-color="currentColor"/>
+          <stop offset=".95" stop-color="currentColor" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="fadeSides">
+          <stop stop-color="white" stop-opacity="0"/>
+          <stop offset=".22" stop-color="white"/>
+          <stop offset=".86" stop-color="white"/>
+          <stop offset="1" stop-color="white" stop-opacity="0"/>
+        </linearGradient>
+        <mask id="mist"><path fill="url(#fadeSides)" d="M0 0h600v264H0z"/></mask>
+        <filter id="brush" width="110%" height="120%" x="-5%" y="-10%" color-interpolation-filters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency=".17 .073" numOctaves="4" result="noise" seed="9"/>
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="12" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+        <g id="pine" fill="currentColor">
+          <path d="M0 0 1-25 2-1zm1-28-2 5-3 1 5 .8 4-.8-3-2zm0 6-3 3-5 1 4 1 4-1 5 1 3-1-4-1zm-1 5-5 4-5 .5 3 1 5-1 3-2 4 2 5 .3-5-2zm-1 5-7 4-5 .5 5 1 6-2 3-2 5 2 6-.8-6-1-5-2z"/>
+        </g>
+        <g id="grove">
+          <use href="#pine" transform="translate(0 2) scale(.55 .7)"/>
+          <use href="#pine" transform="translate(9 -1) scale(.76 1.1)"/>
+          <use href="#pine" transform="translate(18 0) scale(.52 .8)"/>
+          <use href="#pine" transform="translate(24 -4) scale(.5 .68)"/>
+          <use href="#pine" transform="translate(31 -3) scale(.36 .54)"/>
+        </g>
+      </defs>
+      <g mask="url(#mist)">
+        <circle cx="342" cy="77" r="30" fill="var(--color-accent)" opacity=".85"/>
+        <g filter="url(#brush)" fill="url(#inkWash)">
+          <path opacity=".24" d="M-8 142 32 121 55 118 94 87 110 92 137 66 156 63 179 48 193 64 211 71 230 93 241 94 266 80 280 80 305 98 315 96 341 114 364 107 379 92 394 89 406 69 414 65 439 40 454 46 462 38 475 41 497 23 518 44 524 43 542 65 552 66 582 90 620 96V176H-8Z"/>
+          <path opacity=".24" d="M98 161 137 142 158 143 190 119 212 111 225 100 253 109 265 125 275 121 292 129 306 121 330 123 354 105 366 100 376 102 395 85 405 89 429 73 442 87 451 86 460 105 508 139 532 174Z"/>
+          <path opacity=".51" d="M616 48 584 70 560 51 545 56 532 69 518 70 501 90 488 85 469 103 454 109 422 139 409 136 387 146 376 146 360 153 353 150 338 157 316 158 289 180H612Z"/>
+          <path opacity=".33" d="M-4 72 36 83 63 103 74 98 83 104 98 101 120 118 138 124 146 121 171 145 189 140 213 150 232 145 253 155 274 158 293 174H0Z"/>
+          <path opacity=".52" d="M-10 106 27 117 46 115 71 145 99 136 113 142 123 157 146 162 156 158 188 180 246 189 278 198H0Z"/>
+          <path opacity=".78" d="M611 94 584 108 572 135 552 130 543 143 535 142 513 157 485 165 477 163 459 174 436 177 412 190 387 190 366 196H614Z"/>
+        </g>
+        <g fill="currentColor">
+          <path opacity=".27" d="m4 163 90 9 27 6 26-4 30 10 21 1 35 7-67 1-168-1zM600 154l-43 10-16 10-22 1-22 9-38 1-19 6-30 2-40 4 230-2z"/>
+          <path opacity=".55" d="M597 170 555 186 532 192 486 195 472 200 446 201 438 205 421 206 400 209 365 210 411 211 427 214 490 214 520 217 600 216Z"/>
+          <path d="m604 176-48 12-11 10-12 1-7 4-30 2-26 12-35 4 102 1-26 3 95-1Z"/>
+          <path opacity=".65" d="m0 178 74 6 16 5 22 2 12 5 20 1 20 5 38 2-54 2 42 2-55 1-138-2Z"/>
+          <use href="#grove" transform="translate(485 198) scale(1 .9)" opacity=".56"/>
+          <use href="#grove" transform="translate(454 204) scale(.68 .62)" opacity=".55"/>
+          <use href="#grove" transform="translate(431 207) scale(.5 .45)" opacity=".55"/>
+          <use href="#grove" transform="translate(510 207) scale(1.5 1.65)"/>
+          <use href="#grove" transform="translate(567 195) scale(-1 1.2)"/>
+          <use href="#grove" transform="translate(119 198) scale(-.6 .66)" opacity=".52"/>
+          <use href="#grove" transform="translate(136 201) scale(.43 .42)" opacity=".6"/>
+          <path d="M249 80q7 1 9 5 4-7 13-8-9 4-12 11-4-6-10-8m-23 12q6 0 8 3 2-5 9-5l-8 7zm46 6q5 0 7 2 1-4 7-4l-7 6z"/>
+          <path d="M256 221q29 4 57-2l-8 6-40 1zm25 2 2-57 1 57z"/>
+          <path d="M280 173q-6 20-20 39l20 2zm5 7 3 34 15-4q-11-10-18-30" opacity=".87"/>
+          <path opacity=".35" d="m252 230 68-2-24 3-22 1zm31 4 24 1-43 1zm6 5-16 2 24-1z"/>
+        </g>
+        <path stroke="currentColor" stroke-linecap="round" opacity=".28" d="M208 196h110m-75 5h113m-32 4h45m-177 4h41m-119 5h99m96 5h81m-218 3h67m-166 6h105m148-1h102m-33 9h108m-218 10h46m-140-14h39m226 0h92"/>
+      </g>
+    </svg>
+  </template>
+
   <div class="app">
     <header class="app-header">
       <div class="app-header-inner">
-        <button type="button" id="headerBack" class="header-back" hidden aria-label="返回">←</button>
+        <button type="button" id="headerBack" class="header-back" hidden aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
         <div class="brand-lockup">
-          <span class="brand-logo" aria-hidden="true">诗</span>
+          <a class="brand-logo" href="#/stage" data-nav="stage" aria-label="上海初高古诗文背诵，切换学段">诗</a>
           <div class="app-title-box">
             <h1 class="app-title">上海初高古诗文背诵</h1>
-            <p class="app-subtitle" id="headerSubtitle">初高中古诗文背诵学习系统 · 纯本地运行</p>
+            <p class="app-subtitle" id="headerSubtitle">选择学段</p>
           </div>
         </div>
+          <span id="compactTitle"></span>
+        <nav class="main-nav" id="mainNav" aria-label="学习导航" hidden>
+          <a href="#/home" data-nav="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 11 3.6a1.6 1.6 0 0 1 2 0L21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 16h6"/></svg>工作台</a>
+          <a href="#/select" data-nav="select"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v13H6a2 2 0 0 0 0 4h14M4 5v14m15-2v4M8 7h8m-8 4h5"/></svg>篇目</a>
+          <a href="#/study" data-nav="study"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5Q16 3 12 6v14"/></svg>背诵</a>
+          <a href="#/quiz" data-nav="quiz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 20h7M4 15 16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1zM14 5l5 5"/></svg>默写</a>
+          <a href="#/progress" data-nav="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v6H4zm6.5-5a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v11h-3zM17 4a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v16h-3z"/></svg>进度</a>
+        </nav>
         <div class="header-actions">
           <div class="header-meta" id="headerMeta"></div>
-          <button type="button" id="themeToggle" class="icon-btn" aria-label="切换深色 / 浅色模式" title="切换深色 / 浅色模式">🌙</button>
+          <button type="button" id="themeToggle" class="icon-btn" aria-label="切换深色 / 浅色模式" title="切换深色 / 浅色模式">
+            <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 14.4A9 9 0 0 1 9.6 3.4a9 9 0 1 0 11 11Z"/></svg>
+            <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/></svg>
+          </button>
         </div>
       </div>
     </header>
@@ -82,6 +155,7 @@
   <script src="js/cloud-sync.js"></script>
   <script src="js/cloud-adapter.js"></script>
   <!-- HOSTED_CLOUD_END -->
+  <script src="js/navigation.js"></script>
   <script src="js/app.js"></script>
   <script src="js/pwa.js"></script>
 </body>

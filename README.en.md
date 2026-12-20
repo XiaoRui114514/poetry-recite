@@ -4,6 +4,12 @@
 
 An offline-capable study tool for classical Chinese poetry and prose, aimed at Chinese middle/high-school learners, especially Shanghai curricula. It includes 199 works, sentence-aligned modern Chinese translations, recall exercises, mistakes and review scheduling. The interface and study material are in Chinese; translations are modern Chinese, not English.
 
+## Version 1.6.0
+
+Both themes now use black, white and neutral grays throughout. On phones, the floating navigation bar switches between the desk, reading list, recitation, quiz and progress. School stages keep separate selections. Shared lists add works to the current selection. Browser history restores list filters and scroll position. The current quiz can resume when you return to the same selection and route in the open tab. Drafts stay in memory and are discarded on reload.
+
+[Release notes in Chinese](CHANGELOG.md) · [Screenshots](README.md#界面预览)
+
 ## Use
 
 Download [the standalone HTML](https://github.com/XiaoRui114514/poetry-recite/raw/refs/heads/main/dist/上海初高古诗文背诵.html) and open it in a modern browser. No account, server or API key is required. Alternatively, serve this repository's modular `index.html` as static files; PWA installation requires HTTP(S).

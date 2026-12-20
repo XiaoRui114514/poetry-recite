@@ -709,8 +709,11 @@ test('深色模式：跟随系统、手动切换并记住选择', async ({ page 
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('#themeToggle')).toHaveText('☀️');
+  await expect(page.locator('#themeToggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#themeToggle .sun')).toBeVisible();
+  await expect(page.locator('#themeToggle .moon')).toBeHidden();
 
+  await dismissLicense(page);
   // 手动切回浅色并刷新，选择要保留
   await page.click('#themeToggle');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -722,7 +725,9 @@ test('深色模式：跟随系统、手动切换并记住选择', async ({ page 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('#themeToggle')).toHaveText('☀️');
+  await expect(page.locator('#themeToggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#themeToggle .sun')).toBeVisible();
+  await expect(page.locator('#themeToggle .moon')).toBeHidden();
 
   // 深色模式下关键流程仍然可用
   await page.locator('[data-stage="初中"]').click();
@@ -742,6 +747,7 @@ test('作者品牌层：页脚署名、印章账号与首次授权弹窗', async
   await page.reload();
   const overlay = page.locator('.brand-overlay');
   await expect(overlay).toBeVisible();
+  await expect(overlay.locator('[data-brand="ok"]')).toBeFocused();
   await expect(overlay).toContainText('Hison 制作');
   await expect(overlay).toContainText('XRuiiiiii');
   await expect(overlay).toContainText('xiaoruiaaa520');
@@ -1194,15 +1200,17 @@ test('主题：localStorage 记录损坏时跟随系统，theme-color 同步更�
   });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#130f0b');
-  await expect(page.locator('#themeToggle')).toHaveText('☀️');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#101010');
+  await expect(page.locator('#themeToggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#themeToggle .sun')).toBeVisible();
+  await expect(page.locator('#themeToggle .moon')).toBeHidden();
 
   await page.click('#themeToggle');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f7f3eb');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#ffffff');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f7f3eb');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#ffffff');
   expect(errors, errors.join('\n')).toEqual([]);
 });
 

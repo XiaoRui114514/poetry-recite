@@ -209,14 +209,14 @@
     }
     function ui() {
       var style = el('style', `
-.learning-cloud-dialog{--lc-accent:var(--color-accent,var(--accent,#2f4f9e));--lc-surface:var(--color-paper,var(--panel,#fff));--lc-text:var(--color-ink,var(--ink,#263040));--lc-muted:var(--color-ink-2,var(--ink-dim,#667085));--lc-border:var(--color-rule,var(--stroke,#d8dee8));--lc-soft:var(--color-paper-2,var(--bg2,#f3f4f6));color:var(--lc-text);background:var(--lc-surface);font-family:var(--font-body,system-ui,sans-serif);width:min(440px,calc(100% - 32px));max-width:440px;max-height:calc(100dvh - 32px);margin:auto;padding:28px;border:1px solid var(--lc-border);border-radius:18px;box-sizing:border-box;box-shadow:0 24px 80px #11182730;overflow-y:auto;overscroll-behavior:contain;text-align:left}
-.learning-cloud-dialog::backdrop{background:#141a275c;backdrop-filter:blur(3px)}
+.learning-cloud-dialog{--lc-accent:var(--color-accent,var(--accent,#151515));--lc-surface:var(--color-paper,var(--panel,#fff));--lc-text:var(--color-ink,var(--ink,#151515));--lc-muted:var(--color-ink-2,var(--ink-dim,#666666));--lc-border:var(--color-rule,var(--stroke,#dddddd));--lc-soft:var(--color-paper-2,var(--bg2,#f4f4f4));color:var(--lc-text);background:var(--lc-surface);font-family:var(--font-body,system-ui,sans-serif);width:min(440px,calc(100% - 32px));max-width:440px;max-height:calc(100dvh - 32px);margin:auto;padding:28px;border:1px solid var(--lc-border);border-radius:18px;box-sizing:border-box;box-shadow:0 24px 80px #11111130;overflow-y:auto;overscroll-behavior:contain;text-align:left}
+.learning-cloud-dialog::backdrop{background:#1414145c;backdrop-filter:blur(3px)}
 .learning-cloud-dialog [hidden]{display:none!important}.learning-cloud-dialog *{box-sizing:border-box}
 .learning-cloud-entry{display:inline-flex;flex:0 0 auto;align-items:center;vertical-align:middle}
 .learning-cloud-entry .learning-cloud-account{display:inline-flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;height:40px;min-height:40px;padding:0;margin:0;border:0!important;border-radius:50%;background:transparent!important;color:inherit;box-shadow:none!important;cursor:pointer;transition:color .15s,opacity .15s}
-.learning-cloud-entry .learning-cloud-account:hover{color:var(--color-accent,var(--accent,#2f4f9e));opacity:.8}.learning-cloud-entry .learning-cloud-account.is-signed-in{color:var(--color-accent,var(--accent,#2f4f9e))}
+.learning-cloud-entry .learning-cloud-account:hover{color:var(--color-accent,var(--accent,#151515));opacity:.8}.learning-cloud-entry .learning-cloud-account.is-signed-in{color:var(--color-accent,var(--accent,#151515))}
 .learning-cloud-entry svg{display:block;flex:none}.learning-cloud-dialog button{font:inherit;cursor:pointer}
-.learning-cloud-dialog button:focus-visible,.learning-cloud-account:focus-visible{outline:2px solid var(--color-accent,var(--accent,#2f4f9e));outline-offset:3px}
+.learning-cloud-dialog button:focus-visible,.learning-cloud-account:focus-visible{outline:2px solid var(--color-accent,var(--accent,#151515));outline-offset:3px}
 .learning-cloud-heading{display:flex;align-items:center;gap:12px;padding-right:28px;margin-bottom:22px}
 .learning-cloud-mark{display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none;border-radius:14px;color:var(--lc-accent);background:var(--lc-soft)}
 .learning-cloud-heading h2{font:600 22px/1.35 var(--font-body,system-ui,sans-serif);letter-spacing:-.03em;margin:0 0 4px}
@@ -225,7 +225,7 @@
 .learning-cloud-close:hover{background:var(--lc-soft)}
 .learning-cloud-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:22px;border-radius:10px;background:var(--lc-soft)}
 .learning-cloud-dialog .learning-cloud-tab{min-height:38px;border:0;padding:7px 12px;margin:0;background:transparent;color:var(--lc-muted);border-radius:7px;font-size:14px}
-.learning-cloud-tab[aria-selected=true]{background:var(--lc-surface);color:var(--lc-text);font-weight:600;box-shadow:0 1px 4px #11182712}
+.learning-cloud-tab[aria-selected=true]{background:var(--lc-surface);color:var(--lc-text);font-weight:600;box-shadow:0 1px 4px #11111112}
 .learning-cloud-field{display:block;margin-bottom:17px}.learning-cloud-label{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
 .learning-cloud-dialog input{display:block;width:100%;height:46px;min-width:0;padding:11px 13px;margin:0;border:1px solid var(--lc-border);border-radius:9px;color:var(--lc-text);background:var(--lc-surface);font:400 16px/1.4 var(--font-body,system-ui,sans-serif);outline:none}
 .learning-cloud-dialog input::placeholder{color:var(--lc-muted);opacity:.7}.learning-cloud-dialog input:focus{border-color:var(--lc-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--lc-accent) 12%,transparent)}
@@ -238,12 +238,12 @@
 .learning-cloud-dialog .learning-cloud-primary{display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;padding:11px 16px;margin:0;border:1px solid var(--lc-accent);border-radius:9px;background:var(--lc-accent);color:var(--color-accent-ink,var(--on-accent,#fff));font-weight:600;font-size:15px}
 .learning-cloud-primary:hover{filter:brightness(.95)}.learning-cloud-dialog button:disabled{opacity:.55;cursor:wait}
 .learning-cloud-note{margin-top:15px!important;font-size:12px!important;text-align:center}
-.learning-cloud-dialog .learning-cloud-error{color:var(--color-bad,var(--bad,#b23a2c));white-space:pre-wrap;font-size:13px;margin-bottom:16px}
+.learning-cloud-dialog .learning-cloud-error{color:var(--color-bad,var(--bad,#303030));white-space:pre-wrap;font-size:13px;margin-bottom:16px}
 .learning-cloud-error:empty{display:none}
 .learning-cloud-session{display:flex;align-items:center;gap:10px;padding:13px 14px;margin:0 0 20px;border:1px solid var(--lc-border);border-radius:10px;background:var(--lc-soft)}
 .learning-cloud-session::before{content:'';width:7px;height:7px;flex:none;border-radius:50%;background:var(--lc-muted)}
-.learning-cloud-session[data-state='已同步']::before{background:var(--color-ok,var(--ok,#1d6a4c))}
-.learning-cloud-session[data-state='数据冲突']::before,.learning-cloud-session[data-state='同步失败']::before{background:var(--color-bad,var(--bad,#b23a2c))}
+.learning-cloud-session[data-state='已同步']::before{background:var(--color-ok,var(--ok,#151515))}
+.learning-cloud-session[data-state='数据冲突']::before,.learning-cloud-session[data-state='同步失败']::before{background:var(--color-bad,var(--bad,#303030))}
 .learning-cloud-account-name{font-size:14px;font-weight:600;overflow-wrap:anywhere}.learning-cloud-state{font-size:12px!important;margin-top:2px!important}
 .learning-cloud-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .learning-cloud-dialog .learning-cloud-secondary{padding:9px 12px;min-height:40px;margin:0;border:1px solid var(--lc-border);border-radius:8px;background:transparent;color:var(--lc-text);font-size:13px}

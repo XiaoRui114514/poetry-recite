@@ -181,7 +181,7 @@
   function standaloneCss() {
     return [
       'html, body { margin: 0; padding: 0; background: #fff; }',
-      'body { color: #1c1a17; }',
+      'body { color: #151515; }',
       '.print-sheet { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #fff; }',
       '.print-window-note { display: none; }',
       '@page { size: A4; margin: 16mm; }',
@@ -247,7 +247,7 @@
     return (
       '<section class="card print-toolbar">' +
         '<h2 class="section-title">打印默写纸</h2>' +
-        '<p class="section-desc">从当前已选的 ' + state.list.length + ' 篇里生成一张 A4 练习纸，答案可以单独成页；点打印会打开只含练习纸的干净窗口，避免浏览器插件被一起截进打印预览。</p>' +
+        '<p class="section-desc">从已选的 ' + state.list.length + ' 篇中出题，按 A4 纸排版。可另附答案页。</p>' +
         '<div class="print-options">' +
           '<label class="print-field"><span class="filter-label">题型</span><select id="printMode">' + modeOptions + '</select></label>' +
           '<label class="print-field"><span class="filter-label">题量</span><select id="printCount">' + countOptions + '</select></label>' +
@@ -257,7 +257,7 @@
         '<div class="select-actions" style="margin-top:0.9rem;">' +
           '<button type="button" class="btn btn-primary" data-print-action="print">打印 / 另存 PDF</button>' +
           '<button type="button" class="btn" data-print-action="regenerate">换一组</button>' +
-          '<span class="tiny muted">会打开干净打印窗口；浏览器的“页眉和页脚”可在打印设置里关闭。</span>' +
+          '<span class="tiny muted">打印将在新窗口打开。可在打印设置中关闭页眉和页脚。</span>' +
         '</div>' +
         (state.notice ? '<p class="tiny muted" role="status">' + Utils.escapeHtml(state.notice) + '</p>' : '') +
       '</section>'

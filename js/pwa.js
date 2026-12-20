@@ -16,7 +16,6 @@
         function notice() {
           if (!reg.waiting || !global.navigator.serviceWorker.controller || document.getElementById('pwaUpdate')) return;
           var button=document.createElement('button');button.id='pwaUpdate';button.className='btn';button.textContent='新版本可用：结束练习后点此更新';
-          button.style.cssText='position:fixed;bottom:8px;right:8px;z-index:900';
           button.addEventListener('click',function(){requested=true; reg.waiting.postMessage({type:'SKIP_WAITING'});});
           document.body.appendChild(button);
         }

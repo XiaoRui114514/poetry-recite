@@ -8,7 +8,7 @@
    所以任何显隐状态都不会让原文左右移动。
 
    v1.5 新增（都做成独立开关，不改变默认的全文模式）：
-   - 逐句背：一次只显示当前一句，前后句淡化；
+   - 逐句背：一次只显示当前一句，前后句收起；
    - 只看重点：非 examFocus 句折叠；
    - 固定工具条 + 键盘快捷键 + 手机左右滑；
    - 字号三档、译文开关、专注模式（偏好保存在本机）。 */
@@ -135,7 +135,7 @@
    */
   function renderTranslation(text, visible) {
     return (
-      '<span class="line-zh' + (visible ? '' : ' is-off') + '" aria-hidden="true">' +
+      '<span class="line-zh' + (visible ? '' : ' is-off') + '">' +
       Utils.escapeHtml(text || '') +
       '</span>'
     );
@@ -202,6 +202,11 @@
     for (var index = 0; index < nodes.length; index += 1) {
       var node = nodes[index];
       var hidden = !!state.hidden[index];
+      // 长文换句只更新上一句和当前句的高亮，遮字方式未变时不重写正文。
+      node.classList.toggle('is-active', state.activeIndex === index);
+      var mask = hidden ? (state.keywordMode ? 'keyword' : 'full') : '';
+      if ((node.dataset.mask || '') === mask && node.classList.contains('is-hidden') === hidden) continue;
+      node.dataset.mask = mask;
       var textEl = node.querySelector('.line-text');
       var zhEl = node.querySelector('.line-zh');
       var markerEl = node.querySelector('.line-marker');
@@ -215,7 +220,6 @@
         markerEl.classList.toggle('is-off', !examVisible(index));
       }
       node.classList.toggle('is-hidden', hidden);
-      node.classList.toggle('is-active', state.activeIndex === index);
       node.classList.toggle('is-focus', !!focus[index]);
       node.classList.toggle('is-nonfocus', !focus[index]);
       node.setAttribute('aria-pressed', hidden ? 'true' : 'false');
@@ -292,19 +296,22 @@
     var p = prefs();
     var scale = Storage.normalizeFontScale(p.fontScale);
     return (
-      '<div class="study-toolbar">' +
-        '<button type="button" class="btn btn-sm" data-action="reveal-all">显示全部</button>' +
-        '<button type="button" class="btn btn-sm" data-action="hide-all">逐句隐藏</button>' +
-        '<button type="button" class="btn btn-sm" data-action="toggle-keyword">关键词隐藏</button>' +
-        '<button type="button" class="btn btn-sm" data-action="prev-line">上一句</button>' +
-        '<button type="button" class="btn btn-sm" data-action="next-line">下一句</button>' +
-        '<span class="toolbar-sep" aria-hidden="true"></span>' +
-        '<button type="button" class="btn btn-sm" data-action="toggle-recite">逐句背</button>' +
-        '<button type="button" class="btn btn-sm" data-action="toggle-focus">只看重点</button>' +
-        '<button type="button" class="btn btn-sm" data-action="toggle-translation">译文：' + (p.showTranslation === false ? '关' : '开') + '</button>' +
-        '<button type="button" class="btn btn-sm" data-action="font-down" aria-label="正文字号调小"' + (scale <= 0 ? ' disabled' : '') + '>A−</button>' +
-        '<button type="button" class="btn btn-sm" data-action="font-up" aria-label="正文字号调大"' + (scale >= 2 ? ' disabled' : '') + '>A＋</button>' +
-        '<button type="button" class="btn btn-sm" data-action="toggle-focusmode">' + (p.focusMode ? '退出专注' : '专注') + '</button>' +
+      '<div class="study-toolbar" role="group" aria-label="背诵工具">' +
+        '<div class="tool-set mask-tools">' +
+          '<button type="button" class="btn btn-sm" data-action="reveal-all" title="显示全部 (R)">显示全部</button>' +
+          '<button type="button" class="btn btn-sm" data-action="hide-all">逐句隐藏</button>' +
+          '<button type="button" class="btn btn-sm" data-action="toggle-keyword" title="保留每个分句的首字 (K)">首字提示</button>' +
+          '<button type="button" class="btn btn-sm" data-action="prev-line" aria-label="上一句" title="上一句 (←)">←</button>' +
+          '<button type="button" class="btn btn-sm" data-action="next-line" aria-label="下一句" title="下一句 (→)">→</button>' +
+        '</div>' +
+        '<div class="tool-set">' +
+          '<button type="button" class="btn btn-sm" data-action="toggle-recite">逐句背</button>' +
+          '<button type="button" class="btn btn-sm" data-action="toggle-focus" title="只看考试重点句 (F)">只看重点</button>' +
+          '<button type="button" class="btn btn-sm" data-action="toggle-translation">译文</button>' +
+          '<button type="button" class="btn btn-sm" data-action="font-down" aria-label="正文字号调小"' + (scale <= 0 ? ' disabled' : '') + '>A−</button>' +
+          '<button type="button" class="btn btn-sm" data-action="font-up" aria-label="正文字号调大"' + (scale >= 2 ? ' disabled' : '') + '>A＋</button>' +
+          '<button type="button" class="btn btn-sm" data-action="toggle-focusmode">专注</button>' +
+        '</div>' +
       '</div>' +
       '<div class="study-status">' +
         '<span id="studyProgress">' + Object.keys(state.hidden).length + ' / ' + state.sentences.length + ' 句已隐藏</span>' +
@@ -315,6 +322,10 @@
 
   function positionText() {
     if (!state.sentences.length) return '';
+    if (state.focusOnly) {
+      var keys = Object.keys(state.focusMap);
+      return '重点 ' + (keys.indexOf(String(state.activeIndex)) + 1) + ' / ' + keys.length + ' 句';
+    }
     if (state.activeIndex < 0) return '共 ' + state.sentences.length + ' 句';
     return '第 ' + (state.activeIndex + 1) + ' / ' + state.sentences.length + ' 句';
   }
@@ -338,20 +349,21 @@
       })
       .join('');
     var p = prefs();
+    var index = state.list.findIndex(function (item) { return item.id === poem.id; });
 
     root.innerHTML =
-      '<section class="card">' +
-        '<div class="poem-switch">' +
-          '<label class="filter-label" for="studyPoemSelect">切换篇目（共 ' + state.list.length + ' 篇）</label>' +
-          '<select id="studyPoemSelect">' + options + '</select>' +
-        '</div>' +
+      '<section class="poem-switch">' +
+        '<button type="button" class="btn btn-sm" data-action="prev-poem" aria-label="上一篇"' + (index === 0 ? ' disabled' : '') + '>‹</button>' +
+        '<select aria-label="切换篇目" id="studyPoemSelect">' + options + '</select>' +
+        '<span>' + (index + 1) + ' / ' + state.list.length + '</span>' +
+        '<button type="button" class="btn btn-sm" data-action="next-poem" aria-label="下一篇"' + (index === state.list.length - 1 ? ' disabled' : '') + '>›</button>' +
+        '<button type="button" class="text-btn" data-practice="' + Utils.escapeHtml(poem.id) + '">默写本篇 →</button>' +
       '</section>' +
       '<div class="study-toolbar-wrap">' + toolbarHtml() + '</div>' +
-      '<section class="card">' +
+      '<section class="reading-column">' +
         '<div class="poem-head">' +
           '<h2>' + Utils.escapeHtml(poem.title) + '</h2>' +
-          '<p class="poem-byline">' + Utils.escapeHtml(poem.author + ' · ' + poem.dynasty) + '</p>' +
-          '<div class="poem-tags">' +
+          '<div class="poem-tags"><span class="poem-byline">' + Utils.escapeHtml(poem.author + ' · ' + poem.dynasty) + '</span>' +
             '<span class="badge badge-primary">' + Utils.escapeHtml(poem.stage + ' ' + poem.grade) + '</span>' +
             '<span class="badge">' + Utils.escapeHtml(poem.genre) + '</span>' +
             '<span class="badge' + (poem.required ? ' badge-success' : '') + '">' + Utils.escapeHtml(poem.sourceType) + '</span>' +
@@ -360,6 +372,9 @@
         '</div>' +
         '<div class="poem-body' + (state.reciteMode ? ' is-recite' : '') + (state.focusOnly ? ' is-focus-only' : '') + (p.showTranslation === false ? ' hide-translation' : '') + '" id="poemBody">' + renderSentences(poem) + '</div>' +
         renderSummary(poem) +
+        '<div class="reading-next"><button type="button" class="btn btn-primary" data-practice="' + Utils.escapeHtml(poem.id) + '">默写本篇</button>' +
+          (state.list[index + 1] ? '<button type="button" class="text-btn" data-action="read-next">下一篇 · ' + Utils.escapeHtml(state.list[index + 1].title) + ' →</button>' : '') +
+        '</div>' +
         '<div class="hint-bar">' +
           '<span class="tiny muted">点击任意句子可以隐藏 / 显示；空格键切换当前句，← → 换句。</span>' +
           '<span class="tiny muted" id="studyProgress2">' + Object.keys(state.hidden).length + ' / ' + state.sentences.length + ' 句已隐藏</span>' +
@@ -389,7 +404,6 @@
     body.innerHTML = renderSentences(poem);
     applyReadingPrefs(root);
     syncToolbar(root);
-    updateCounters(root);
   }
 
   function syncToolbar(root) {
@@ -416,9 +430,15 @@
     if (down) down.disabled = scale <= 0;
     if (up) up.disabled = scale >= 2;
     var transBtn = root.querySelector('[data-action="toggle-translation"]');
-    if (transBtn) transBtn.textContent = '译文：' + (p.showTranslation === false ? '关' : '开');
+    if (transBtn) {
+      transBtn.setAttribute('aria-pressed', String(p.showTranslation !== false));
+      transBtn.title = p.showTranslation === false ? '显示译文' : '隐藏译文';
+    }
     var focusModeBtn = root.querySelector('[data-action="toggle-focusmode"]');
-    if (focusModeBtn) focusModeBtn.textContent = p.focusMode ? '退出专注' : '专注';
+    if (focusModeBtn) {
+      focusModeBtn.textContent = p.focusMode ? '退出专注' : '专注';
+      focusModeBtn.setAttribute('aria-pressed', String(!!p.focusMode));
+    }
     updateCounters(root);
   }
 
@@ -442,7 +462,6 @@
   function syncView(root) {
     updateLines(root);
     syncToolbar(root);
-    updateCounters(root);
   }
 
   function setPoem(root, poemId, options) {
@@ -460,39 +479,48 @@
     resetState(poem.id, list);
     Storage.markLearned(poem.id);
     render(root);
+    if (state.onSwitch) state.onSwitch(poem.id);
+    root.querySelector('#studyPoemSelect').focus({ preventScroll: true });
     if (global.scrollTo) global.scrollTo(0, 0);
   }
 
-  function move(root, delta) {
-    var total = state.sentences.length;
-    if (!total) return;
-    var next;
-    if (state.activeIndex < 0) next = delta < 0 ? total - 1 : 0;
-    else next = state.activeIndex + delta;
-    if (next < 0) next = 0;
-    if (next >= total) next = total - 1;
-    state.activeIndex = next;
-    syncView(root);
-    var active = root.querySelector('.line-item.is-active');
-    if (active && active.scrollIntoView) active.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  function visibleIndices() {
+    if (state.focusOnly) return Object.keys(state.focusMap).map(Number);
+    return state.sentences.map(function (_, i) { return i; });
   }
 
-  function firstFocusIndex() {
-    var keys = Object.keys(state.focusMap)
-      .map(Number)
-      .filter(function (n) { return n >= 0; })
-      .sort(function (a, b) { return a - b; });
-    return keys.length ? keys[0] : 0;
+  function scrollActive(root, focus) {
+    var active = root.querySelector('.line-item.is-active');
+    if (!active) return;
+    if (focus) active.focus({ preventScroll: true });
+    var rect = active.getBoundingClientRect();
+    var top = Math.max(root.querySelector('.study-toolbar-wrap').getBoundingClientRect().bottom,
+      document.querySelector('.app-header').getBoundingClientRect().bottom);
+    var reduced = global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (rect.top < top || rect.bottom > global.innerHeight - 84) {
+      active.scrollIntoView({ block: 'center', behavior: reduced ? 'instant' : 'smooth' });
+    }
+  }
+
+  function move(root, delta, focus) {
+    var indices = visibleIndices();
+    if (!indices.length) return;
+    var position = indices.indexOf(state.activeIndex);
+    var next = position < 0 && delta < 0 ? indices.length - 1 : position + delta;
+    state.activeIndex = indices[Utils.clamp(next, 0, indices.length - 1)];
+    syncView(root);
+    scrollActive(root, focus);
   }
 
   function revealAll(root) {
     state.hidden = {};
     state.keywordMode = false;
-    state.activeIndex = -1;
+    if (!state.reciteMode && !state.focusOnly) state.activeIndex = -1;
     syncView(root);
   }
 
   function hideAll(root) {
+    state.keywordMode = false;
     state.sentences.forEach(function (_, index) {
       state.hidden[index] = true;
     });
@@ -511,21 +539,18 @@
 
   function toggleRecite(root) {
     state.reciteMode = !state.reciteMode;
-    if (state.reciteMode && state.activeIndex < 0) state.activeIndex = 0;
-    if (!state.reciteMode) state.activeIndex = -1;
+    if (state.reciteMode && state.activeIndex < 0) state.activeIndex = visibleIndices()[0];
+    if (!state.reciteMode && !state.focusOnly) state.activeIndex = -1;
     applyReadingPrefs(root);
     syncView(root);
-    if (state.reciteMode) {
-      var active = root.querySelector('.line-item.is-active');
-      if (active && active.scrollIntoView) active.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    }
+    if (state.reciteMode) scrollActive(root);
   }
 
   function toggleFocusOnly(root) {
     state.focusOnly = !state.focusOnly;
     if (state.focusOnly) {
       var currentFocus = !!state.focusMap[state.activeIndex];
-      if (!currentFocus) state.activeIndex = firstFocusIndex();
+      if (!currentFocus) state.activeIndex = visibleIndices()[0];
     }
     applyReadingPrefs(root);
     syncView(root);
@@ -554,7 +579,10 @@
     Storage.updatePrefs({ focusMode: next });
     applyReadingPrefs(root);
     syncView(root);
-    if (global.PoetryApp) global.PoetryApp.toast(next ? '已进入专注模式' : '已退出专注模式');
+    if (global.PoetryApp) {
+      global.PoetryApp.syncHeaderHeight();
+      global.PoetryApp.toast(next ? '已进入专注模式' : '已退出专注模式');
+    }
   }
 
   function handleClick(root, event) {
@@ -580,7 +608,11 @@
     var poem = currentPoem();
     if (!poem) return;
 
-    if (action === 'reveal-all') revealAll(root);
+    if (action === 'prev-poem' || action === 'next-poem' || action === 'read-next') {
+      var index = state.list.findIndex(function (item) { return item.id === poem.id; });
+      var next = state.list[index + (action === 'prev-poem' ? -1 : 1)];
+      if (next) setPoem(root, next.id);
+    } else if (action === 'reveal-all') revealAll(root);
     else if (action === 'hide-all') hideAll(root);
     else if (action === 'toggle-keyword') toggleKeyword(root);
     else if (action === 'prev-line') move(root, -1);
@@ -598,22 +630,25 @@
     if (!state.poemId || !state.root) return false;
     var target = event.target;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return false;
+    if (event.altKey || event.metaKey || event.ctrlKey || event.isComposing || event.defaultPrevented) return false;
+    if (target && target.closest && target.closest('dialog, .brand-overlay, .main-nav')) return false;
     var key = event.key;
+    if ((key === ' ' || key === 'Spacebar') && target.closest && target.closest('button, a, summary')) return false;
     if (key === ' ' || key === 'Spacebar' || key === 'ArrowRight' || key === 'ArrowDown') {
       event.preventDefault();
-      if (key === ' ') {
-        if (state.activeIndex < 0) state.activeIndex = 0;
-        else if (state.hidden[state.activeIndex]) delete state.hidden[state.activeIndex];
+      if (key === ' ' || key === 'Spacebar') {
+        if (state.activeIndex < 0) state.activeIndex = visibleIndices()[0];
+        if (state.hidden[state.activeIndex]) delete state.hidden[state.activeIndex];
         else state.hidden[state.activeIndex] = true;
         syncView(state.root);
       } else {
-        move(state.root, 1);
+        move(state.root, 1, true);
       }
       return true;
     }
     if (key === 'ArrowLeft' || key === 'ArrowUp') {
       event.preventDefault();
-      move(state.root, -1);
+      move(state.root, -1, true);
       return true;
     }
     if (key === 'r' || key === 'R') {
@@ -647,7 +682,9 @@
     });
     var poemId = inList ? wanted : list[0].id;
     state.root = root;
-    resetState(poemId, list);
+    state.onSwitch = opts.onSwitch;
+    if (state.poemId !== poemId) resetState(poemId, list);
+    else state.list = list;
     Storage.markLearned(poemId);
     render(root);
 
@@ -681,6 +718,7 @@
 
   global.PoetryStudy = {
     mount: mount,
+    clearSession: function () { state.root = null; resetState('', []); },
     handleKey: handleKey,
     currentPoemId: function () {
       return state.poemId;
