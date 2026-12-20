@@ -232,3 +232,39 @@ test('existing passwords containing spaces and symbols still authenticate verbat
   assert.equal((await login(oldPassword.trim())).status, 401);
   assert.equal((await login(oldPassword.toLowerCase())).status, 401);
 });
+
+test('production English sites share one English record without losing translation on a legacy save', async () => {
+  const config = JSON.parse(await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
+  const origins = config.vars.ALLOWED_ORIGINS.split(',');
+  for (const origin of ['https://ellab.pages.dev', 'https://ruii.pages.dev', 'https://ywbs.pages.dev']) {
+    assert.ok(origins.includes(origin));
+    const res = await worker.fetch(new Request(origin + '/api/auth/me', {
+      headers: { 'X-Learning-Origin': origin, Origin: origin }
+    }), config.vars);
+    assert.equal(res.status, 200);
+  }
+  assert.equal(config.workers_dev, false);
+  const created = await call('/auth/register', { method: 'POST', data: {
+    username: 'English_Synthetic', password: passwordA
+  }, headers: { 'CF-Connecting-IP': '192.0.2.97' } });
+  const auth = { cookie: created.cookie, account: created.body.user.id };
+  const put = (baseRevision, data) => call('/sync/english', {
+    ...auth, method: 'PUT', data: { baseRevision, data }
+  });
+  const grammar = { version: 3, global: { answered: 4, correct: 3 } };
+  const translation = { attempts: [{ qid: 'a1', answer: 'Practice.', status: 'review' }],
+    papers: [{ id: 'p', ids: ['a1'] }], generated: { a1: { forms: ['practice'], answers: ['Practice.'] } } };
+  assert.equal((await put(0, grammar)).status, 200);
+  assert.equal((await put(1, { ...grammar, translation })).status, 200);
+  assert.equal((await put(2, { ...grammar, goal: 15 })).status, 200);
+  const stale = await put(2, grammar);
+  assert.equal(stale.status, 409);
+  assert.deepEqual(stale.body.data.translation, translation);
+  for (const extra of [{ draft: {} }, { attempts: [{ apiKey: 'synthetic' }] }, { papers: [{ ids: [{}] }] }]) {
+    assert.equal((await put(3, { ...grammar, translation: { ...translation, ...extra } })).status, 400);
+  }
+  const current = (await call('/sync/english', auth)).body;
+  assert.equal(current.revision, 3);
+  assert.equal(current.data.goal, 15);
+  assert.deepEqual(current.data.translation, translation);
+});

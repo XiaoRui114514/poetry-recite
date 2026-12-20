@@ -12,7 +12,7 @@ const COOKIE = '__Host-learning-session';
 const enc = new TextEncoder();
 const FIELDS = {
   poetry: new Set('version stage selectedIds learnedIds recents quizStats wrongItems wrongBook sentenceReview review daily prefs'.split(' ')),
-  english: new Set('version global topics tags errorTypes wrongBook sessions daily usedPool challengeUnlocked lastStudyAt createdAt goal agg custom'.split(' '))
+  english: new Set('version global topics tags errorTypes wrongBook sessions daily usedPool challengeUnlocked lastStudyAt createdAt goal agg custom translation'.split(' '))
 };
 const SECRET_FIELD = /^(?:.*(?:api[_-]?key|password|secret|credential|access[_-]?token|refresh[_-]?token|session[_-]?token|login[_-]?code|recovery[_-]?code|cookie)|EGL_AI_KEY_v1|EGL_AI_KEYS_v2|__proto__|constructor|prototype)$/i;
 
@@ -91,6 +91,26 @@ async function makeSession(env, user, credentialVersion = 1, revokeOlder = false
   } else await insert.run();
   return cookie(token);
 }
+// Match English Learning Lab's cloud-data projection. Reject local drafts,
+// model settings, caches and unknown nested properties instead of stripping them.
+function validateTranslation(t) {
+  const record = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const strings = v => Array.isArray(v) && v.every(s => typeof s === 'string');
+  function fields(v, allowed, arrays = []) {
+    const names = allowed.split(' ');
+    return record(v) && Object.entries(v).every(([key, val]) =>
+      names.includes(key) && (arrays.includes(key) ? strings(val) : val === null || typeof val !== 'object'));
+  }
+  if (!record(t) || Object.keys(t).some(k => !['attempts', 'papers', 'generated'].includes(k))
+    || !Array.isArray(t.attempts) || !Array.isArray(t.papers) || !record(t.generated)
+    || !t.attempts.every(a => fields(a, 'id qid answer status type note at source scope word level'))
+    || !t.papers.every(p => fields(p, 'id at title ids', ['ids']) && strings(p.ids))
+    || !Object.values(t.generated).every(q =>
+      fields(q, 'id scope level word sense zh tip forms answers', ['forms', 'answers'])
+      && strings(q.forms) && strings(q.answers))) {
+    fail(400, 'invalid_data', '翻译记录格式错误，请保留本机备份。');
+  }
+}
 export function validateData(app, data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) fail(400, 'invalid_data', '学习数据格式错误。');
   if (Object.keys(data).some(key => !FIELDS[app].has(key))) fail(400, 'unknown_field', '同步内容包含未允许的字段。');
@@ -102,6 +122,7 @@ export function validateData(app, data) {
     else if (value && typeof value === 'object') for (const key in value) { if (!Object.hasOwn(value, key)) continue; if (SECRET_FIELD.test(key)) fail(400, 'private_field', '同步内容包含私密认证字段。'); walk(value[key], depth + 1); }
   }
   walk(data, 0);
+  if (app === 'english' && Object.hasOwn(data, 'translation')) validateTranslation(data.translation);
   const serialized = JSON.stringify(data);
   if (enc.encode(serialized).byteLength > MAX_DATA_BYTES) fail(413, 'too_large', '同步数据超过 64 KiB，请保留本地备份。');
   return serialized;
@@ -181,6 +202,16 @@ async function route(request, env) {
     }
     const value = await body(request);
     if (!Number.isSafeInteger(value.baseRevision) || value.baseRevision < 0) fail(400, 'invalid_revision', '同步版本号无效。');
+    // The legacy grammar client projects out translation on every save.
+    // Restore it only from the exact revision being updated. The CAS below
+    // still returns a conflict if another device writes between these steps.
+    if (app === 'english' && value.baseRevision > 0 && value.data && typeof value.data === 'object'
+      && !Array.isArray(value.data) && !Object.hasOwn(value.data, 'translation')) {
+      const base = await env.DB.prepare('SELECT data FROM learning_data WHERE user_id=? AND app=? AND revision=?')
+        .bind(id, app, value.baseRevision).first();
+      const translation = base && JSON.parse(base.data).translation;
+      if (translation) value.data.translation = translation;
+    }
     const data = validateData(app, value.data), now = Date.now();
     const bucket = Math.floor(now / 60000), rateKey = `sync:${id}:${bucket}`;
     const counter = env.DB.prepare('INSERT INTO rate_limits(key,count,expires_at) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count').bind(rateKey, (bucket + 1) * 60000);

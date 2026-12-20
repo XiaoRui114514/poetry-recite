@@ -1,6 +1,6 @@
 # 学习账号与云同步后端
 
-为现有 poetry-recite 和 english-grammar-lab Pages 站点提供共用账号。只通过 Pages `LEARNING_SYNC` Service Binding 调用，不创建第三个网站。公开 Workers URL 和预览 URL 已关闭。
+为现有 poetry-recite、english-grammar-lab 和 english-learning-lab Pages 站点提供共用账号。只通过 Pages `LEARNING_SYNC` Service Binding 调用，不创建第三个网站。公开 Workers URL 和预览 URL 已关闭。
 
 ## 登录方式与已接受的安全折中
 
@@ -22,9 +22,9 @@
 
 生成 32 个随机字节并以 64 个十六进制字符通过 `wrangler secret put PASSWORD_PEPPER` 安全写入；不要在聊天、日志、配置文件或 Git 中输出该秘密。部署程序必须从安全输入传入 Secret，不能把它写进 `wrangler.jsonc`。Secret 缺失或格式无效时认证返回 503，不允许回退为明文。秘密应由账户持有人安全保管；直接更换秘密会使此前密码摘要无法验证，需配套恢复/迁移流程。
 
-完成数据库与 Secret 配置后部署 Worker，并给两个**现有** Pages 项目添加 `LEARNING_SYNC` Service Binding。保留其原有构建、域名、环境变量和部署关联。
+完成数据库与 Secret 配置后部署 Worker，并给三个**现有** Pages 项目添加 `LEARNING_SYNC` Service Binding。保留其原有构建、域名、环境变量和部署关联。
 
-`ALLOWED_ORIGINS` 是两个正式站点及受信任分支预览的精确 HTTPS origin 列表。Pages 代理用请求 URL 覆盖 `X-Learning-Origin`，保留浏览器原始 `Origin`、真实 `CF-Connecting-IP` 和 Cookie。后端依赖 Service Binding 的私有访问边界，**不得打开 workers.dev、预览 URL 或公共路由**。
+`ALLOWED_ORIGINS` 是三个正式站点及受信任分支预览的精确 HTTPS origin 列表。Pages 代理用请求 URL 覆盖 `X-Learning-Origin`，保留浏览器原始 `Origin`、真实 `CF-Connecting-IP` 和 Cookie。后端依赖 Service Binding 的私有访问边界，**不得打开 workers.dev、预览 URL 或公共路由**。
 
 ## 会话与同步安全
 
@@ -77,3 +77,7 @@
 ## 本地模拟器依赖
 
 使用 Node.js 24，在本目录运行 `npm ci`、`npm test` 和 `npm audit`。Miniflare 4 的依赖覆盖将 `sharp` 与 `undici` 约束到已修复的同系列版本，避免旧模拟器依赖中的已知告警；不改变 Worker 运行代码、数据库结构或部署配置。升级 Miniflare 后应重新核对其依赖，运行完整测试与审计，再决定是否移除覆盖。不要用审计建议的旧版本降级替代兼容性检查。
+
+## English Learning Lab
+
+`https://ellab.pages.dev` 与 `https://ruii.pages.dev` 各自进行同源登录，共用 `/api/sync/english` 的账号、记录和版本。新站生产环境的 Pages 绑定由其仓库的 `wrangler.jsonc` 管理。英语记录允许 `translation` 中的作答、保存的试卷和生成题。旧语法客户端提交时缺少该字段，服务端只从相同账号、相同版本补回，再校验完整数据并执行版本检查。无需改表、迁移账号或更换密钥。发布此变更需部署本目录的 Worker，单独部署 Pages 不会更新 Worker。
