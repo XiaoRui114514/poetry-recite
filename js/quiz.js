@@ -29,7 +29,11 @@
   var state = {
     questions: [],
     answered: {},
-    showAll: false,
+    shown: {},
+    typed: {},
+    compared: {},
+    sessionKey: '',
+    pending: false,
     notice: '',       // 题目数量不足 / 错题本为空等提示
     scope: 'all',     // 'all' | 'wrong' | 'focus' | 'review'
     focusPoemId: '',  // 指定“只练某一篇”时的篇目 id
@@ -147,7 +151,8 @@
       if (!pair) return null;
       question.promptHtml = Utils.escapeHtml(pair.left) + blankHtml(pair.right);
       question.answerText = pair.left + pair.right;
-      question.hint = '写出下句（可与标点一起默写）';
+      question.missing = pair.right;
+      question.hint = '补出下句';
       return question;
     }
     if (mode === 'prev') {
@@ -155,6 +160,7 @@
       if (!pairPrev) return null;
       question.promptHtml = blankHtml(pairPrev.left) + Utils.escapeHtml(pairPrev.right);
       question.answerText = pairPrev.left + pairPrev.right;
+      question.missing = pairPrev.left;
       question.hint = '补出上句';
       return question;
     }
@@ -288,7 +294,7 @@
   }
 
   function compareAnswer(input, expected) {
-    var clean=function(t){return Utils.stripPunctuation(Utils.normalizeText(t)).slice(0,400);};
+    var clean=function(t){return Utils.stripPunctuation(Utils.normalizeText(t)).replace(/[\u200b\u200d\u2060]/g, '').slice(0,400);};
     var a=Array.from(clean(input)), b=Array.from(clean(expected)), rows=[];
     for(var i=0;i<=a.length;i++){ rows[i]=[]; for(var j=0;j<=b.length;j++) rows[i][j]=i===0?j:j===0?i:0; }
     for(i=1;i<=a.length;i++)for(j=1;j<=b.length;j++) rows[i][j]=a[i-1]===b[j-1]?rows[i-1][j-1]:1+Math.min(rows[i-1][j],rows[i][j-1],rows[i-1][j-1]);
@@ -299,11 +305,12 @@
       else if(j&&rows[i][j]===rows[i][j-1]+1){parts.unshift('<ins>'+Utils.escapeHtml(b[--j])+'</ins>');}
       else {parts.unshift('<del>'+Utils.escapeHtml(a[--i])+'</del>');}
     }
-    return {correct:rows[a.length][b.length]===0,html:parts.join('')};
+    var distance = rows[a.length][b.length];
+    return { correct: distance === 0, distance: distance, html: parts.join('') };
   }
   function renderQuestion(question, index) {
     var answered = state.answered[question.key];
-    var show = state.showAll || (answered && answered.showAnswer);
+    var show = !!state.shown[question.key];
     return (
       '<article class="quiz-card" data-key="' + Utils.escapeHtml(question.key) + '">' +
         '<div class="card-header">' +
@@ -322,20 +329,49 @@
             '<svg viewBox="0 0 24 24" class="hide-eye' + (show ? '' : ' hidden') + '" aria-hidden="true"><path d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>' +
           '</button>' +
         '</div>' +
-        '<div class="answer-wrapper' + (show ? ' show' : '') + '">' +
+        '<div class="answer-wrapper' + (show ? ' show' : '') + '" aria-hidden="' + !show + '">' +
           '<div class="answer-content"><div class="answer-inner">' +
             '<div class="answer-badge-text"><span class="badge badge-success">答案</span><span class="answer-text">' + Utils.escapeHtml(question.answerText) + brandSig() + '</span></div>' +
           '</div></div>' +
         '</div>' +
-        '<div class="typed-answer"><label>输入默写（可选）<input type="text" maxlength="400" data-typed="'+Utils.escapeHtml(question.key)+'" value="'+Utils.escapeHtml((state.typed||{})[question.key]||'')+'" autocomplete="off"></label>' +
-        '<button type="button" class="btn btn-sm" data-action="compare-input" data-key="'+Utils.escapeHtml(question.key)+'">对照错字</button><div data-diff role="status"></div><p class="tiny muted">忽略空白与标点；删除线是多写/错字，下划线是漏字/参考字。异文请核对教材后自行判定。</p></div>' +
+        '<div class="typed-answer">' +
+          '<input type="text" maxlength="400" data-typed="' + Utils.escapeHtml(question.key) + '" value="' + Utils.escapeHtml(state.typed[question.key] || '') + '" autocomplete="off" aria-label="第 ' + (index + 1) + ' 题默写" placeholder="' + (question.missing ? '写缺句或整句（可选）' : '输入完整原文（可选）') + '">' +
+          '<button type="button" class="btn btn-sm" data-action="compare-input" data-key="' + Utils.escapeHtml(question.key) + '">对照错字</button>' +
+          '<div data-diff role="status">' + (state.compared[question.key] || '') + '</div>' +
+        '</div>' +
         '<div class="grade-row">' +
-          '<button type="button" class="btn btn-sm btn-success" data-action="mark-right" data-key="' + Utils.escapeHtml(question.key) + '"' + (answered ? ' disabled' : '') + '>✔ 默写正确</button>' +
-          '<button type="button" class="btn btn-sm" data-action="mark-wrong" data-key="' + Utils.escapeHtml(question.key) + '"' + (answered ? ' disabled' : '') + '>✘ 加入错题</button>' +
-          (answered ? '<span class="tiny muted">已判定 ' + (answered.correct ? '答对' : '答错') + '，换一批或清空本轮可重做</span>' : '') +
+          '<button type="button" class="btn btn-sm btn-success" data-action="mark-right" data-key="' + Utils.escapeHtml(question.key) + '"' + (answered ? ' disabled' : '') + '>默写正确</button>' +
+          '<button type="button" class="btn btn-sm" data-action="mark-wrong" data-key="' + Utils.escapeHtml(question.key) + '"' + (answered ? ' disabled' : '') + '>加入错题</button>' +
+          (answered ? '<span class="tiny muted">已判定 ' + (answered.correct ? '答对' : '答错') + '</span>' : '') +
         '</div>' +
       '</article>'
     );
+  }
+
+  function hasDraft() {
+    return !!(Object.keys(state.typed).length || Object.keys(state.answered).length);
+  }
+
+  function resetAnswers() {
+    state.shown = {};
+    state.typed = {};
+    state.compared = {};
+    state.answered = {};
+    state.pending = false;
+  }
+
+  function allShown() {
+    return state.questions.length > 0 && state.questions.every(function (q) { return state.shown[q.key]; });
+  }
+
+  function setShown(card, show) {
+    state.shown[card.dataset.key] = show;
+    var wrapper = card.querySelector('.answer-wrapper');
+    wrapper.classList.toggle('show', show);
+    wrapper.setAttribute('aria-hidden', String(!show));
+    card.querySelector('.btn-eye').setAttribute('aria-expanded', String(show));
+    card.querySelector('.show-eye').classList.toggle('hidden', show);
+    card.querySelector('.hide-eye').classList.toggle('hidden', !show);
   }
 
   function statsLine() {
@@ -398,6 +434,7 @@
   }
 
   function renderQuestions(root, options) {
+    root.querySelector('[data-action="next-unanswered"]').removeAttribute('data-last-jump');
     var box = root.querySelector('#quizList');
     if (!box) return;
     if (!state.questions.length) {
@@ -420,14 +457,24 @@
       notice.hidden = !state.notice;
     }
     var btn = root.querySelector('[data-action="toggle-all"]');
-    if (btn) btn.textContent = state.showAll ? '隐藏全部答案' : '显示全部答案';
+    if (btn) {
+      btn.textContent = allShown() ? '隐藏全部答案' : '显示全部答案';
+      btn.disabled = !state.questions.length;
+    }
+    var total = state.questions.length;
+    var count = Object.keys(state.answered).length;
+    root.querySelector('.bar span').style.width = (total ? 100 * count / total : 0) + '%';
+    var jump = root.querySelector('[data-action="next-unanswered"]');
+    jump.hidden = !total;
+    jump.textContent = total === count ? '本轮完成' : '下一道未答';
+    jump.disabled = total === count;
+    root.querySelector('#quizPending').hidden = !state.pending;
+    root.querySelectorAll('[data-count], [data-scope], [data-question-filter]').forEach(function (el) {
+      el.setAttribute('aria-pressed', String(el.classList.contains('active')));
+    });
   }
 
-  function render(root, options) {
-    var opts = options || {};
-    var prefs = Storage.getState().prefs;
-    var modes = prefs.modes && prefs.modes.length ? prefs.modes : [];
-    var focusPoem = focusOf(opts.list);
+  function updateScopeCounts(root, opts) {
     var wrongCount = Storage.getState().wrongBook.filter(function (item) {
       return opts.list.some(function (poem) {
         return poem.id === item.id;
@@ -438,18 +485,28 @@
       return dueIds.indexOf(poem.id) !== -1;
     }).length;
 
+    root.querySelector('[data-scope="wrong"]').textContent = '优先错题（' + wrongCount + '）';
+    root.querySelector('[data-scope="review"]').textContent = '今日复习（' + dueCount + '）';
+  }
+
+  function render(root, options) {
+    var opts = options || {};
+    var prefs = Storage.getState().prefs;
+    var modes = prefs.modes && prefs.modes.length ? prefs.modes : [];
+    var focusPoem = focusOf(opts.list);
     root.innerHTML =
-      '<section class="card">' +
+      '<section class="quiz-panel">' +
         '<h2 class="section-title">默写自测</h2>' +
-        '<p class="section-desc">共选择 ' + opts.list.length + ' 篇 · 题库 ' + DB.all().length + ' 篇 · 当前错题 ' + wrongCount + ' 篇 · <span class="nowrap">今日待复习 ' + dueCount + ' 篇</span></p>' +
+        '<details id="quizOptions"' + (global.matchMedia('(min-width: 56.26rem)').matches ? ' open' : '') + '>' +
+        '<summary>出题设置<span id="quizPending" hidden>更改将在换题后生效</span></summary>' +
         '<div class="quiz-settings" style="margin-top:0.9rem;">' +
           '<div class="filter-group">' +
-            '<span class="filter-label">题型（不选表示随机组合）</span>' +
+            '<span class="filter-label">题型 · 留空随机组合</span>' +
             '<div class="quiz-mode-list">' +
               MODES.map(function (mode) {
                 var checked = modes.indexOf(mode.key) !== -1;
                 return (
-                  '<label class="mode-option">' +
+                  '<label class="mode-option" title="' + Utils.escapeHtml(mode.desc) + '">' +
                     '<input type="checkbox" data-mode="' + mode.key + '"' + (checked ? ' checked' : '') + '>' +
                     '<span><strong>' + Utils.escapeHtml(mode.label) + '</strong><span class="mode-desc">' + Utils.escapeHtml(mode.desc) + '</span></span>' +
                   '</label>'
@@ -468,12 +525,12 @@
           '<div class="filter-group">' +
             '<span class="filter-label">练习范围</span>' +
             '<div class="chips">' +
-              '<button type="button" class="chip' + (state.scope === 'all' ? ' active' : '') + '" data-scope="all">全部已选篇目</button>' +
+              '<button type="button" class="chip' + (state.scope === 'all' ? ' active' : '') + '" data-scope="all">已选 ' + opts.list.length + ' 篇</button>' +
               (focusPoem
                 ? '<button type="button" class="chip' + (state.scope === 'focus' ? ' active' : '') + '" data-scope="focus">只练《' + Utils.escapeHtml(focusPoem.title) + '》</button>'
                 : '') +
-              '<button type="button" class="chip' + (state.scope === 'wrong' ? ' active' : '') + '" data-scope="wrong">优先错题（' + wrongCount + '）</button>' +
-              '<button type="button" class="chip' + (state.scope === 'review' ? ' active' : '') + '" data-scope="review">今日复习（' + dueCount + '）</button>' +
+              '<button type="button" class="chip' + (state.scope === 'wrong' ? ' active' : '') + '" data-scope="wrong"></button>' +
+              '<button type="button" class="chip' + (state.scope === 'review' ? ' active' : '') + '" data-scope="review"></button>' +
             '</div>' +
           '</div>' +
           '<div class="filter-group">' +
@@ -486,14 +543,20 @@
           '</div>' +
           '<div class="select-actions">' +
             '<button type="button" class="btn btn-primary" data-action="generate">生成题目 / 换一批</button>' +
-            '<button type="button" class="btn btn-success" data-action="toggle-all">显示全部答案</button>' +
             '<button type="button" class="btn" data-action="clear">清空本轮</button>' +
           '</div>' +
-          '<p class="tiny muted" id="quizCounter">' + statsLine() + '</p>' +
-          '<p class="tiny muted" id="quizNotice"' + (state.notice ? '' : ' hidden') + '>' + Utils.escapeHtml(state.notice || '') + '</p>' +
-        '</div>' +
+        '</div></details>' +
       '</section>' +
-      '<div id="quizList" style="margin-top:1rem;"></div>';
+      '<section class="quiz-work">' +
+        '<div class="round-head"><div class="section-row">' +
+          '<span id="quizCounter" role="status">' + statsLine() + '</span>' +
+          '<button type="button" class="text-btn" data-action="next-unanswered">下一道未答</button>' +
+        '</div><div class="bar" aria-hidden="true"><span></span></div></div>' +
+        '<div class="section-row quiz-help"><span>可在纸上默写，核对后自行判分。</span>' +
+          '<button type="button" class="text-btn" data-action="toggle-all">显示全部答案</button></div>' +
+        '<p class="tiny muted" id="quizNotice" hidden></p>' +
+        '<div id="quizList"></div>' +
+      '</section>';
 
     renderQuestions(root, opts);
   }
@@ -535,8 +598,7 @@
       preferKeys: preferKeys,
       onlyKeys: onlyKeys,
     });
-    state.answered = {};
-    state.showAll = false;
+    resetAnswers();
     var notices = [];
     if (picked.notice) notices.push(picked.notice);
     if (state.scope === 'wrong' && !preferKeys.length) {
@@ -545,13 +607,13 @@
     if (state.focusKey && !state.questions.length) {
       notices.push('这条错题已经不在当前题库 / 筛选范围内。');
     }
-    if (state.questions.length < requested) {
+    if (!state.focusKey && state.questions.length < requested) {
       notices.push('当前条件最多可生成 ' + state.questions.length + ' 题，本次生成 ' + state.questions.length + ' / ' + requested + ' 题。');
     }
     state.notice = notices.filter(Boolean).join(' ');
     renderQuestions(root, options);
     if (global.PoetryApp) {
-      global.PoetryApp.toast((state.notice ? state.notice + ' ' : '') + '已生成 ' + state.questions.length + ' 道题');
+      global.PoetryApp.toast('已生成 ' + state.questions.length + ' 道题');
     }
   }
 
@@ -584,12 +646,14 @@
     var scopeEl = target.closest ? target.closest('[data-scope]') : null;
     var filterEl = target.closest ? target.closest('[data-question-filter]') : null;
 
+    if (countEl || scopeEl || filterEl) state.pending = true;
     if (countEl) {
       Storage.getState().prefs.quizCount = Number(countEl.getAttribute('data-count')) || 10;
       Storage.save();
       root.querySelectorAll('[data-count]').forEach(function (el) {
         el.classList.toggle('active', el === countEl);
       });
+      updateChrome(root);
       return;
     }
     if (scopeEl) {
@@ -599,6 +663,7 @@
       root.querySelectorAll('[data-scope]').forEach(function (el) {
         el.classList.toggle('active', el === scopeEl);
       });
+      updateChrome(root);
       return;
     }
     if (filterEl) {
@@ -608,51 +673,75 @@
       root.querySelectorAll('[data-question-filter]').forEach(function (el) {
         el.classList.toggle('active', el === filterEl);
       });
+      updateChrome(root);
       return;
     }
     if (!actionEl) return;
 
     var action = actionEl.getAttribute('data-action');
-    if (action === 'generate') {
-      generate(root, options);
+    if (action === 'generate' || action === 'clear') {
+      if (action === 'generate') {
+        generate(root, options);
+        if (global.matchMedia('(max-width: 56.25rem)').matches) root.querySelector('#quizOptions').open = false;
+      } else {
+        state.questions = [];
+        resetAnswers();
+        state.notice = '';
+        state.focusKey = '';
+        renderQuestions(root, options);
+      }
+      global.scrollTo(0, 0);
+      return;
+    }
+    if (action === 'next-unanswered') {
+      var cards = Array.from(root.querySelectorAll('.quiz-card'));
+      var top = root.querySelector('.round-head').getBoundingClientRect().bottom;
+      var open = cards.filter(function (item) { return !state.answered[item.dataset.key]; });
+      // 连续跳题以题号为准，避免焦点滚动、页尾空间不足时反复定位到同一张卡。
+      var last = open.findIndex(function (item) { return item.dataset.key === actionEl.dataset.lastJump; });
+      var next;
+      if (last >= 0 && open[last].getBoundingClientRect().bottom > top &&
+          open[last].getBoundingClientRect().top < global.innerHeight) {
+        next = open[(last + 1) % open.length];
+      } else {
+        next = open.find(function (item) { return item.getBoundingClientRect().top > top; }) || open[0];
+      }
+      if (next) {
+        actionEl.dataset.lastJump = next.dataset.key;
+        next.scrollIntoView({ block: 'start' });
+        next.querySelector('.btn-eye').focus({ preventScroll: true });
+      }
       return;
     }
     if (action === 'toggle-all') {
-      state.showAll = !state.showAll;
-      renderQuestions(root, options);
-      return;
-    }
-    if (action === 'clear') {
-      state.questions = [];
-      state.answered = {};
-      state.showAll = false;
-      state.notice = '';
-      state.focusKey = '';
-      renderQuestions(root, options);
+      var show = !allShown();
+      root.querySelectorAll('.quiz-card').forEach(function (card) { setShown(card, show); });
+      updateChrome(root);
       return;
     }
     if (action === 'toggle-answer') {
-      var card = actionEl.closest('.quiz-card');
-      var key = card ? card.getAttribute('data-key') : '';
-      var wrapper = card ? card.querySelector('.answer-wrapper') : null;
-      if (!wrapper) return;
-      var willShow = !wrapper.classList.contains('show');
-      wrapper.classList.toggle('show', willShow);
-      var showEye = actionEl.querySelector('.show-eye');
-      var hideEye = actionEl.querySelector('.hide-eye');
-      if (showEye) showEye.classList.toggle('hidden', willShow);
-      if (hideEye) hideEye.classList.toggle('hidden', !willShow);
-      actionEl.setAttribute('aria-expanded', willShow ? 'true' : 'false');
-      if (state.answered[key]) state.answered[key].showAnswer = willShow;
+      setShown(actionEl.closest('.quiz-card'), actionEl.getAttribute('aria-expanded') !== 'true');
+      updateChrome(root);
       return;
     }
     if (action === 'compare-input') {
-      var key=actionEl.getAttribute('data-key'), q=state.questions.filter(function(item){return item.key===key;})[0];
-      var card=actionEl.closest('.quiz-card'), input=card && card.querySelector('[data-typed]');
-      if (!q || !input) return;
-      state.typed=state.typed||{}; state.typed[key]=input.value;
-      var result=compareAnswer(input.value,q.answerText);
-      card.querySelector('[data-diff]').innerHTML=(result.correct?'与当前正文一致：':'请核对差异：')+result.html;
+      var key = actionEl.dataset.key;
+      var q = state.questions.find(function (item) { return item.key === key; });
+      var card = actionEl.closest('.quiz-card');
+      var input = card.querySelector('[data-typed]');
+      if (!q || !input.value.trim()) {
+        input.focus();
+        card.querySelector('[data-diff]').textContent = '请先输入默写内容。';
+        return;
+      }
+      var result = compareAnswer(input.value, q.answerText);
+      if (q.missing && !result.correct) {
+        var partial = compareAnswer(input.value, q.missing);
+        if (partial.distance <= result.distance) result = partial;
+      }
+      state.compared[key] = (result.correct ? '与当前正文一致：' : '请核对差异：') + result.html +
+        (result.correct ? '' : '<small>删除线表示多写的字，下划线表示应补的字。异文请核对教材。</small>');
+      card.querySelector('[data-diff]').innerHTML = state.compared[key];
       return;
     }
     if (action === 'mark-right' || action === 'mark-wrong') {
@@ -675,8 +764,10 @@
         index: question.sentenceIndex,
         pairIndex: question.pairIndex,
       });
-      state.answered[qKey] = { correct: correct, showAnswer: true };
+      state.answered[qKey] = { correct: correct };
+      state.shown[qKey] = true;
       refreshCard(root, qKey, options);
+      updateScopeCounts(root, options);
       if (global.PoetryApp) {
         global.PoetryApp.toast(correct ? '已记录：默写正确' : '已加入错题本，下次优先练习');
       }
@@ -695,14 +786,35 @@
     Utils.toArray(opts.list).forEach(function (poem) {
       if (opts.focusPoemId && poem.id === opts.focusPoemId) focus = poem;
     });
-    state.focusPoemId = focus ? focus.id : '';
-    if (opts.initialScope === 'review' || opts.initialScope === 'wrong') state.scope = opts.initialScope;
-    else state.scope = state.focusPoemId ? 'focus' : 'all';
-    state.questionFilter = 'none';
-    state.focusKey = typeof opts.focusKey === 'string' ? opts.focusKey : '';
+    var resume = opts.sessionKey && state.sessionKey === opts.sessionKey && hasDraft();
+    if (!resume) {
+      state.sessionKey = opts.sessionKey;
+      state.questions = [];
+      state.notice = '';
+      resetAnswers();
+      state.focusPoemId = focus ? focus.id : '';
+      if (opts.initialScope === 'review' || opts.initialScope === 'wrong') state.scope = opts.initialScope;
+      else state.scope = state.focusPoemId ? 'focus' : 'all';
+      state.questionFilter = 'none';
+      state.focusKey = focus && typeof opts.focusKey === 'string' && opts.focusKey.indexOf(focus.id + '|') === 0 ? opts.focusKey : '';
+    }
     render(root, opts);
+    updateScopeCounts(root, opts);
     root.addEventListener('click', function (event) {
       handleClick(root, event, opts);
+    });
+    root.addEventListener('input', function (event) {
+      var key = event.target.dataset.typed;
+      if (!key) return;
+      if (event.target.value) state.typed[key] = event.target.value;
+      else delete state.typed[key];
+      delete state.compared[key];
+      event.target.closest('.quiz-card').querySelector('[data-diff]').textContent = '';
+    });
+    root.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' && !event.isComposing && event.target.hasAttribute('data-typed')) {
+        event.target.closest('.quiz-card').querySelector('[data-action="compare-input"]').click();
+      }
     });
     root.addEventListener('change', function (event) {
       var input = event.target;
@@ -712,17 +824,26 @@
         root.querySelectorAll('[data-mode]').forEach(function (el) {
           if (el.checked) modes.push(el.getAttribute('data-mode'));
         });
+        state.pending = true;
+        updateChrome(root);
         Storage.getState().prefs.modes = modes;
         Storage.save();
       }
     });
-    generate(root, opts);
+    if (!resume) generate(root, opts);
   }
 
   global.PoetryQuiz = {
     compareAnswer: compareAnswer,
     MODES: MODES,
     mount: mount,
+    hasDraft: function (key) { return state.sessionKey === key && hasDraft(); },
+    clearSession: function () {
+      resetAnswers();
+      state.sessionKey = '';
+      state.questions = [];
+      lastBatchKeys = [];
+    },
     modeLabel: modeLabel,
     /** 当前练习范围（测试 / 调试用）：focus 篇目被清理后必须回到 all */
     currentState: function () {

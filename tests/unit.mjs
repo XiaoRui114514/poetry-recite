@@ -114,7 +114,7 @@ function section(name) {
 
 const indexHtml = readFileSync(join(root, 'index.html'), 'utf8');
 const htmlScripts = [...indexHtml.matchAll(/<script src="([^"]+)"><\/script>/g)].map((match) => match[1]);
-const expectedScripts = SCRIPT_ORDER.slice(0, 2).concat(['js/brand.js']).concat(SCRIPT_ORDER.slice(2)).concat(['js/cloud-sync.js', 'js/cloud-adapter.js', 'js/app.js', 'js/pwa.js']);
+const expectedScripts = SCRIPT_ORDER.slice(0, 2).concat(['js/brand.js']).concat(SCRIPT_ORDER.slice(2)).concat(['js/cloud-sync.js', 'js/cloud-adapter.js', 'js/navigation.js', 'js/app.js', 'js/pwa.js']);
 eq('index.html 脚本顺序与依赖链一致', htmlScripts.join(','), expectedScripts.join(','));
 eq('品牌层在数据层之前加载', htmlScripts.indexOf('js/brand.js'), 2);
 
@@ -134,7 +134,7 @@ check('按顺序逐段加载不报错（无循环 / 隐式依赖）', prefixOk, 
 
 let appOk = true;
 try {
-  loadFiles(makeSandbox(), SCRIPT_ORDER.concat(['js/app.js']));
+  loadFiles(makeSandbox(), SCRIPT_ORDER.concat(['js/navigation.js', 'js/app.js']));
 } catch (err) {
   appOk = false;
   prefixError = err.message;
@@ -908,7 +908,7 @@ section('出题逻辑');
 /* ========== 10. 纯离线 & 版本一致性 ========== */
 
 const runtimeFiles = [
-  'js/utils.js', 'js/brand.js', 'js/storage.js', 'js/study.js', 'js/quiz.js', 'js/worksheet.js', 'js/app.js', 'js/pwa.js',
+  'js/utils.js', 'js/brand.js', 'js/storage.js', 'js/study.js', 'js/quiz.js', 'js/worksheet.js', 'js/navigation.js', 'js/app.js', 'js/pwa.js',
   'data/metadata.js', 'data/database.js', 'assets/styles.css', 'index.html',
 ];
 const runtimeSources = runtimeFiles.map((file) => [file, readFileSync(join(root, file), 'utf8')]);

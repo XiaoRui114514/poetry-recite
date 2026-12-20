@@ -384,16 +384,22 @@
     var d = doc();
     if (!d || !d.createElement || !body()) return null;
     var old = d.getElementById ? d.getElementById('brandLicense') : null;
-    if (old && old.parentNode) old.parentNode.removeChild(old);
+    if (old && old.parentNode) return old;
 
-    var ov = d.createElement('div');
+    var ov = d.createElement('dialog');
+    var trigger = d.activeElement;
     ov.id = 'brandLicense';
     ov.className = 'brand-overlay';
     ov.setAttribute('data-brand-ref', 'brandLicense');
-    ov.innerHTML = '<div class="brand-sheet" role="dialog" aria-modal="true">' + licenseHTML() + '</div>';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    ov.setAttribute('aria-label', '署名与授权说明');
+    ov.innerHTML = '<div class="brand-sheet">' + licenseHTML() + '</div>';
 
     function close() {
+      if (ov.open && ov.close) ov.close();
       if (ov.parentNode) ov.parentNode.removeChild(ov);
+      if (trigger && trigger.isConnected && trigger.focus) trigger.focus({ preventScroll: true });
       if (d.removeEventListener) d.removeEventListener('keydown', onKey);
     }
     function onKey(event) {
@@ -414,6 +420,11 @@
     });
     if (d.addEventListener) d.addEventListener('keydown', onKey);
     body().appendChild(ov);
+    if (ov.showModal) ov.showModal();
+    if (ov.querySelector) {
+      var ok = ov.querySelector('[data-brand="ok"]');
+      if (ok) ok.focus({ preventScroll: true });
+    }
     return ov;
   }
 

@@ -1,4 +1,4 @@
-"""生成 PWA 图标（纸色底 + 朱砂印 + 楷体“诗”）。
+"""生成 PWA 图标（白底 + 墨印 +“诗”）。
 
 运行：python tools/make-icons.py
 依赖：Pillow（项目打包环境已自带）；字体优先用 Windows 自带的楷体 / 宋体。
@@ -10,20 +10,22 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "icons"
-PAPER = (247, 243, 235, 255)
-SEAL = (163, 58, 42, 255)
+PAPER = (255, 255, 255, 255)
+SEAL = (21, 21, 21, 255)
 FONT_CANDIDATES = [
     Path("C:/Windows/Fonts/simkai.ttf"),
     Path("C:/Windows/Fonts/simsun.ttc"),
     Path("C:/Windows/Fonts/msyh.ttc"),
+    Path("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc"),
+    Path("/System/Library/Fonts/Supplemental/Songti.ttc"),
 ]
 
 
 def load_font(size: int) -> ImageFont.FreeTypeFont:
     for path in FONT_CANDIDATES:
         if path.exists():
-            return ImageFont.truetype(str(path), size)
-    return ImageFont.load_default()
+            return ImageFont.truetype(str(path), size, index=2 if path.name.startswith("NotoSerifCJK") else 0)
+    raise RuntimeError("请先安装支持简体中文的楷体、宋体或 Noto Serif CJK 字体。")
 
 
 def draw_icon(size: int, seal_ratio: float) -> Image.Image:

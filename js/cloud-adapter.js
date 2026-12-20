@@ -23,10 +23,7 @@
         if (!storage.isPersistent()) throw new Error('本机空间不足，请导出记录后重试。');
         var app = global.PoetryApp;
         if (app && (!context || context.reason !== 'startup')) {
-          var saved = storage.getState();
-          app.getState().stage = saved.stage;
-          app.navigate(saved.stage ? (saved.selectedIds.length ? 'home' : 'select') : 'stage');
-          app.render();
+          app.reloadData();
         }
       },
       isEmpty: function (data) {
